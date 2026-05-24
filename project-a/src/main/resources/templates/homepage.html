@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>The Daily Press</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: Georgia, serif; background: #f5f5f0; color: #222; }
+
+        .header { background: #1a1a2e; color: white; padding: 20px; text-align: center; border-bottom: 4px solid #e63946; }
+        .header h1 { font-size: 2.5rem; letter-spacing: 2px; }
+        .header p { font-size: 0.85rem; color: #aaa; margin-top: 4px; }
+
+        .status-bar { background: #e63946; color: white; text-align: center; padding: 6px; font-size: 0.8rem; }
+
+        .nav-bar { background: #16213e; padding: 10px 20px; text-align: right; }
+        .nav-bar a { color: #ccc; text-decoration: none; font-size: 0.9rem; font-family: sans-serif; }
+        .nav-bar a:hover { color: white; }
+
+        .container { max-width: 1000px; margin: 30px auto; padding: 0 20px; }
+
+        .cache-warning { background: #fff3cd; border: 1px solid #ffc107; padding: 15px; border-radius: 4px; margin-bottom: 20px; font-family: sans-serif; font-size: 0.9rem; }
+
+        .news-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 20px; }
+
+        .news-card { background: white; border-radius: 4px; overflow: hidden; box-shadow: 0 2px 6px rgba(0,0,0,0.08); }
+        .news-card .card-header { background: #1a1a2e; color: white; padding: 6px 14px; font-size: 0.75rem; font-family: sans-serif; letter-spacing: 1px; text-transform: uppercase; }
+        .news-card .card-body { padding: 16px; }
+        .news-card h2 { font-size: 1.1rem; margin-bottom: 10px; line-height: 1.4; }
+        .news-card p { font-size: 0.9rem; color: #555; line-height: 1.6; }
+        .news-card .card-footer { padding: 10px 16px; font-size: 0.75rem; color: #999; font-family: sans-serif; border-top: 1px solid #eee; }
+
+        .empty-state { text-align: center; padding: 60px 20px; color: #888; font-family: sans-serif; }
+        .empty-state h2 { font-size: 1.3rem; margin-bottom: 10px; }
+        .empty-state p { font-size: 0.9rem; }
+
+        .footer { text-align: center; padding: 30px; font-size: 0.8rem; color: #999; font-family: sans-serif; margin-top: 40px; border-top: 1px solid #ddd; }
+    </style>
+</head>
+<body>
+
+<div class="status-bar">
+    <span th:if="${cacheAvailable}">🟢 Serving <strong th:text="${newsCount}">0</strong> articles from Redis Cache</span>
+    <span th:unless="${cacheAvailable}">🔴 Redis Cache is empty — Ask admin to rebuild cache</span>
+</div>
+
+<div class="header">
+    <h1>THE DAILY PRESS</h1>
+    <p>All news served from Redis Cache — Fast &amp; Distributed</p>
+</div>
+
+<div class="nav-bar">
+    <a href="/admin/login">Admin Panel →</a>
+</div>
+
+<div class="container">
+
+    <!-- Cache empty warning -->
+    <div class="cache-warning" th:if="${!cacheAvailable}">
+        ⚠️ <strong>Cache not built yet.</strong> No news to display.
+        Please log in as admin and click <em>"Rebuild Cache"</em> to load news from the database.
+    </div>
+
+    <!-- News Grid -->
+    <div class="news-grid" th:if="${!#lists.isEmpty(newsList)}">
+        <div class="news-card" th:each="news : ${newsList}">
+            <div class="card-header" th:text="${news.categoryName}">Category</div>
+            <div class="card-body">
+                <h2 th:text="${news.title}">News Title</h2>
+                <p th:text="${#strings.abbreviate(news.content, 180)}">Content preview...</p>
+            </div>
+            <div class="card-footer">
+                🕐 <span th:text="${news.createdAt}">2024-01-01</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Empty state when cache exists but is empty -->
+    <div class="empty-state" th:if="${cacheAvailable and #lists.isEmpty(newsList)}">
+        <h2>No articles in cache</h2>
+        <p>Cache exists but contains no news. Admin should add news and rebuild cache.</p>
+    </div>
+
+</div>
+
+<div class="footer">
+    The Daily Press — Distributed Newspaper System | CS394 Advanced Database Management
+</div>
+
+</body>
+</html>

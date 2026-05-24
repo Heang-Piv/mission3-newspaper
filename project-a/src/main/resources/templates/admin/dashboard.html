@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Admin Dashboard</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: sans-serif; background: #f0f0f0; }
+
+        .topbar { background: #1a1a2e; color: white; padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; }
+        .topbar h1 { font-size: 1.2rem; }
+        .topbar a { color: #ccc; text-decoration: none; font-size: 0.85rem; }
+        .topbar a:hover { color: white; }
+
+        .container { max-width: 1000px; margin: 30px auto; padding: 0 20px; }
+
+        .section { background: white; border-radius: 6px; padding: 24px; margin-bottom: 24px; box-shadow: 0 2px 6px rgba(0,0,0,0.07); }
+        .section h2 { font-size: 1rem; font-weight: bold; margin-bottom: 18px; color: #333; padding-bottom: 10px; border-bottom: 2px solid #e63946; }
+
+        label { display: block; font-size: 0.8rem; font-weight: bold; color: #666; margin-bottom: 5px; }
+        input[type=text], select, textarea {
+            width: 100%; padding: 9px 12px; border: 1px solid #ddd; border-radius: 4px; font-size: 0.9rem; margin-bottom: 14px;
+        }
+        textarea { height: 100px; resize: vertical; font-family: Georgia, serif; }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: #e63946; }
+
+        .btn { padding: 9px 20px; border: none; border-radius: 4px; cursor: pointer; font-size: 0.9rem; }
+        .btn-primary { background: #1a1a2e; color: white; }
+        .btn-primary:hover { background: #2d2d4e; }
+        .btn-danger { background: #e63946; color: white; }
+        .btn-danger:hover { background: #c62a37; }
+        .btn-cache { background: #28a745; color: white; padding: 12px 24px; font-size: 1rem; width: 100%; }
+        .btn-cache:hover { background: #218838; }
+
+        .alert { padding: 12px 16px; border-radius: 4px; margin-bottom: 18px; font-size: 0.9rem; }
+        .alert-success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .alert-info { background: #d1ecf1; color: #0c5460; border: 1px solid #bee5eb; }
+
+        table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
+        th { text-align: left; padding: 10px 12px; background: #f8f8f8; border-bottom: 2px solid #ddd; color: #555; font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.5px; }
+        td { padding: 10px 12px; border-bottom: 1px solid #eee; vertical-align: top; }
+        tr:last-child td { border-bottom: none; }
+        .news-content-cell { max-width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: #666; }
+
+        .cache-desc { font-size: 0.85rem; color: #555; margin-bottom: 16px; line-height: 1.5; }
+    </style>
+</head>
+<body>
+
+<div class="topbar">
+    <h1>📰 Admin Dashboard — The Daily Press</h1>
+    <div>
+        <a href="/">View Homepage</a>&nbsp;&nbsp;|&nbsp;&nbsp;
+        <a href="/admin/logout">Logout</a>
+    </div>
+</div>
+
+<div class="container">
+
+    <!-- Flash messages -->
+    <div class="alert alert-success" th:if="${message}" th:text="${message}"></div>
+    <div class="alert alert-info" th:if="${cacheMessage}" th:text="${cacheMessage}"></div>
+
+    <!-- Cache Rebuild Section -->
+    <div class="section">
+        <h2>🔄 Cache Management</h2>
+        <p class="cache-desc">
+            The homepage reads news <strong>only from Redis</strong>.
+            After adding or deleting news, you must rebuild the cache so changes appear on the homepage.
+            This sends a request to the <strong>Central Cache Service (Port 8081)</strong> which reads PostgreSQL and writes to Redis.
+        </p>
+        <form th:action="@{/admin/cache/rebuild}" method="post">
+            <button type="submit" class="btn btn-cache">🔄 Rebuild Redis Cache from PostgreSQL</button>
+        </form>
+    </div>
+
+    <!-- Add News Section -->
+    <div class="section">
+        <h2>➕ Add News Article</h2>
+        <form th:action="@{/admin/news/add}" method="post">
+            <label>Title</label>
+            <input type="text" name="title" placeholder="Enter news title..." required>
+
+            <label>Category</label>
+            <select name="categoryId" required>
+                <option value="">Select category...</option>
+                <option th:each="cat : ${categories}" th:value="${cat.id}" th:text="${cat.name}">Category</option>
+            </select>
+
+            <label>Content</label>
+            <textarea name="content" placeholder="Write the article content here..." required></textarea>
+
+            <button type="submit" class="btn btn-primary">Save Article</button>
+        </form>
+    </div>
+
+    <!-- News List Section -->
+    <div class="section">
+        <h2>📋 All Articles in Database (<span th:text="${#lists.size(newsList)}">0</span>)</h2>
+
+        <div th:if="${#lists.isEmpty(newsList)}" style="text-align:center; padding:30px; color:#999;">
+            No articles yet. Add some above!
+        </div>
+
+        <table th:unless="${#lists.isEmpty(newsList)}">
+            <thead>
+            <tr>
+                <th>ID</th>
+                <th>Title</th>
+                <th>Category</th>
+                <th>Content</th>
+                <th>Created</th>
+                <th>Action</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="news : ${newsList}">
+                <td th:text="${news.id}">1</td>
+                <td th:text="${news.title}">Title</td>
+                <td th:text="${news.category != null ? news.category.name : '-'}">Cat</td>
+                <td class="news-content-cell" th:text="${news.content}">Content...</td>
+                <td th:text="${#temporals.format(news.createdAt, 'yyyy-MM-dd HH:mm')}">date</td>
+                <td>
+                    <form th:action="@{/admin/news/delete/{id}(id=${news.id})}" method="post"
+                          onsubmit="return confirm('Delete this article?')">
+                        <button type="submit" class="btn btn-danger">Delete</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+</div>
+</body>
+</html>
